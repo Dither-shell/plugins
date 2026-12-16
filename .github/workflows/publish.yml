@@ -1,0 +1,51 @@
+# Signs and publishes index.json + index.json.sig to the orphan `index` branch.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: publish
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate all pointers on main
+        run: python tools/validate.py
+
+      - name: Build and sign index
+        env:
+          SIGNING_KEY: ${{ secrets.PLUGINS_SIGNING_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/key.pem"
+          python tools/build_index.py --out dist --key "$RUNNER_TEMP/key.pem"
+          rm -f "$RUNNER_TEMP/key.pem"
+          python tools/build_index.py --verify dist --pub keys/index.pub.pem
+
+      - name: Publish to index branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git worktree add --orphan -B index ../published
+          cp dist/index.json dist/index.json.sig ../published/
+          cd ../published
+          git add index.json index.json.sig
+          git commit -m "Publish plugin index for ${GITHUB_SHA::7}"
+          git push --force origin index

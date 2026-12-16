@@ -1,0 +1,55 @@
+# Runs on every pull request with read-only permissions and zero secrets.
+name: Validate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Changed files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: git diff --name-only --no-renames "$BASE"...HEAD > changed.txt && cat changed.txt
+
+      - name: Registry self-tests
+        run: python -m unittest discover -s tools/tests -v
+
+      - name: Validate changed plugin pointers
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: python tools/validate.py --changed changed.txt --report report.md
+
+      - name: Save report artifact
+        if: always()
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p out
+          echo "$PR" > out/pr
+          if [ -f report.md ]; then cp report.md out/report.md; else echo "### ❌ Checks failed before validator finished." > out/report.md; fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report
+          path: out/
+          retention-days: 7
