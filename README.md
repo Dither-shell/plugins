@@ -19,7 +19,7 @@ This repository does **not** host plugin source code. Every plugin lives in its 
      "commit": "0123456789abcdef0123456789abcdef01234567"
    }
    ```
-3. Open a pull request. CI verifies ownership, license, manifest schema, size, and pinned commit integrity, and posts a review report.
+3. Open a pull request. CI verifies ownership, license, manifest schema (including API 1.2 `widgetStyles`; `entry` may be empty when a plugin provides styles), size, and pinned commit integrity, and posts a review report.
 
 ## Release an update
 
