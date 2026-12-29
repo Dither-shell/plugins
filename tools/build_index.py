@@ -75,22 +75,31 @@ def build(plugins_dir: Path, revoked_file: Path) -> dict:
             manifest, errs = validate_extracted(stage, pid)
             if errs or manifest is None:
                 raise RuntimeError(f"{pid}: {'; '.join(errs)}")
-            entries.append(
-                {
-                    "id": pid,
-                    "name": manifest["name"],
-                    "version": manifest["version"],
-                    "api": manifest["api"],
-                    "description": manifest["description"],
-                    "license": manifest["license"],
-                    "author": manifest.get("author") or pid.split(".")[0],
-                    "homepage": manifest.get("homepage") or repo,
-                    "tags": manifest.get("tags") or [],
-                    "capabilities": manifest.get("capabilities") or [],
-                    "repo": repo,
-                    "commit": commit,
-                }
-            )
+            entry = {
+                "id": pid,
+                "name": manifest["name"],
+                "version": manifest["version"],
+                "api": manifest["api"],
+                "description": manifest["description"],
+                "license": manifest["license"],
+                "author": manifest.get("author") or pid.split(".")[0],
+                "homepage": manifest.get("homepage") or repo,
+                "tags": manifest.get("tags") or [],
+                "capabilities": manifest.get("capabilities") or [],
+                "repo": repo,
+                "commit": commit,
+            }
+            styles = manifest.get("widgetStyles") or []
+            if styles:
+                entry["widgetStyles"] = [
+                    {
+                        "id": s["id"],
+                        "title": s["title"].strip(),
+                        "kinds": list(s["faces"].keys()),
+                    }
+                    for s in styles
+                ]
+            entries.append(entry)
 
     return {"schema": 1, "plugins": entries, "revoked": revoked}
 
